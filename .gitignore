@@ -24,3 +24,7 @@ models/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Live job database (created locally by scripts/refresh_jobs.py)
+data/*.db
+data/*.db-journal

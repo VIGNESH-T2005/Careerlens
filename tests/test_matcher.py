@@ -300,7 +300,9 @@ def test_filters_can_remove_everything(scored):
 def test_filter_options_come_from_the_data(jobs):
     options = get_filter_options(jobs)
     assert "Anywhere in India" not in options["locations"]  # remote label is not a city
-    assert options["experience_levels"] == config.EXPERIENCE_LEVELS
+    # Only levels that actually occur in the data are offered (demo jobs have no "3+ years").
+    assert options["experience_levels"] == [l for l in config.EXPERIENCE_LEVELS if l in set(jobs["experience_level"])]
+    assert options["experience_levels"] == ["Fresher", "0-1 years", "1-3 years"]
     assert "Python Developer" in options["roles"] and "Junior Python Developer" not in options["roles"]
 
 

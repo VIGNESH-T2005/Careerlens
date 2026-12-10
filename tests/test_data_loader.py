@@ -127,3 +127,27 @@ def test_utf8_bom_is_handled(tmp_path):
     path = write_csv(tmp_path, GOOD_ROW, encoding="utf-8-sig")
     jobs, _ = load_jobs(path)
     assert list(jobs["job_id"]) == ["J1"]
+
+
+# --- Day 1 upgrade: optional source columns and the 3+ years level -------------------------------------
+
+def test_demo_data_gets_default_source_columns():
+    jobs, _ = load_jobs(config.JOBS_CSV_PATH)
+    assert (jobs["source"] == "demo").all()
+    assert (jobs["source_url"] == "").all()
+    assert jobs["attribution"].str.contains("demo", case=False).all()
+
+
+def test_source_columns_are_kept_when_present(tmp_path):
+    header = HEADER + ",source,source_url,posted_at,attribution"
+    row = GOOD_ROW + ",Jobicy,https://jobicy.com/jobs/1,2026-12-09,Jobs courtesy of Jobicy"
+    jobs, _ = load_jobs(write_csv(tmp_path, row, header=header))
+    first = jobs.iloc[0]
+    assert first["source"] == "jobicy" and first["source_url"] == "https://jobicy.com/jobs/1"
+    assert first["attribution"] == "Jobs courtesy of Jobicy"
+
+
+def test_three_plus_years_is_a_valid_level():
+    assert normalize_experience("3+ years") == "3+ years"
+    assert normalize_experience("3+") == "3+ years"
+    assert "3+ years" in config.EXPERIENCE_LEVELS

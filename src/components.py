@@ -7,6 +7,9 @@ tested. Every piece of job/candidate text is HTML-escaped before it is shown.
 from __future__ import annotations
 
 from html import escape
+from urllib.parse import urlparse
+
+from src import config
 
 CUSTOM_CSS = """
 <style>
@@ -65,6 +68,10 @@ CUSTOM_CSS = """
 .cl-extra { background: #EEF1FF; color: #3B4CB8; }
 .cl-none { color: var(--cl-muted); font-size: .82rem; font-style: italic; }
 
+.cl-source { margin-top: .6rem; font-size: .8rem; color: var(--cl-muted); }
+.cl-source a { color: var(--cl-blue); text-decoration: none; font-weight: 600; }
+.cl-source a:hover { text-decoration: underline; }
+
 .cl-why { margin-top: .7rem; padding: .7rem .9rem; background: #F7F8FF; border-left: 3px solid var(--cl-purple); border-radius: 6px; color: var(--cl-ink); font-size: .9rem; }
 
 .cl-empty {
@@ -92,6 +99,17 @@ DEMO_NOTICE_HTML = (
     "it is not a chance of being hired.</div>"
 )
 
+def live_notice_html(count: int, updated: str = "") -> str:
+    """Notice shown above live results: where the jobs come from and how fresh they are."""
+    when = f" Last updated {escape(updated[:16].replace('T', ' '))} UTC." if updated else ""
+    return (
+        '<div class="cl-notice"><b>Live jobs:</b> '
+        f"{count} English-language tech jobs from public job feeds (Arbeitnow and Jobicy).{when} "
+        "Every card links to the original posting. The match score ranks relevance; "
+        "it is not a chance of being hired.</div>"
+    )
+
+
 EMPTY_STATE_HTML = (
     '<div class="cl-empty"><h3>Tell CareerLens what you are looking for</h3>'
     "<p>Type a search above, or fill in your skills, preferred role or a short introduction "
@@ -114,6 +132,29 @@ def _chips(skills: list[str], css_class: str, empty_text: str, limit: int = 8) -
     return html
 
 
+def _safe_link(url) -> str:
+    """Return an escaped http(s) URL, or "" for anything else (blocks javascript: links)."""
+    parsed = urlparse(str(url or "").strip())
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return escape(parsed.geturl(), quote=True)
+    return ""
+
+
+def _source_html(job) -> str:
+    """The "where did this job come from" line, with a link to the original posting."""
+    source = str(job.get("source") or config.DEFAULT_SOURCE).lower()
+    name = escape(config.SOURCE_NAMES.get(source, source.title()))
+    link = _safe_link(job.get("source_url"))
+    if link:
+        label = f'<a href="{link}" target="_blank" rel="noopener noreferrer">View original on {name}</a>'
+    else:
+        label = f"Source: {name}"
+    attribution = escape(str(job.get("attribution") or config.SOURCE_ATTRIBUTION.get(source, "")))
+    posted = str(job.get("posted_at") or "")[:10]
+    posted_html = f" &middot; Posted {escape(posted)}" if posted else ""
+    return f'<div class="cl-source">{label}{posted_html}<br>{attribution}</div>'
+
+
 def pretty_level(level: str) -> str:
     """Show "0-1 years" with a typographic en dash on screen."""
     return level.replace("-", "\u2013")
@@ -125,13 +166,15 @@ def job_card_html(job, rank: int) -> str:
     percent = max(0, min(100, percent))
     meta = [job["location"], job["work_mode"], pretty_level(job["experience_level"]), job["employment_type"]]
     meta_html = "".join(f"<span>{escape(str(m))}</span>" for m in meta)
+    is_demo = str(job.get("source") or config.DEFAULT_SOURCE).lower() == config.DEFAULT_SOURCE
+    rank_tag = " &middot; DEMO LISTING" if is_demo else ""
 
     # Written as one string with no indentation so Markdown does not treat it as a code block.
     return (
         '<div class="cl-card">'
         '<div class="cl-head">'
         "<div>"
-        f'<div class="cl-rank">#{rank} &middot; {escape(str(job["job_id"]))} &middot; DEMO LISTING</div>'
+        f'<div class="cl-rank">#{rank} &middot; {escape(str(job["job_id"]))}{rank_tag}</div>'
         f'<div class="cl-title">{escape(str(job["job_title"]))}</div>'
         f'<div class="cl-company">{escape(str(job["company_name"]))}</div>'
         "</div>"
@@ -146,5 +189,6 @@ def job_card_html(job, rank: int) -> str:
         + '<div class="cl-label">Your other skills</div>'
         + _chips(job["extra_skills"], "cl-extra", "No additional skills listed", limit=6)
         + f'<div class="cl-why"><b>Why this job:</b> {escape(str(job["explanation"]))}</div>'
-        "</div>"
+        + _source_html(job)
+        + "</div>"
     )

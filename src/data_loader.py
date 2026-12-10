@@ -44,7 +44,7 @@ def normalize_experience(value) -> str | None:
     # Excel and Word often turn "-" into an en dash or em dash.
     text = text.replace("\u2013", "-").replace("\u2014", "-")
     text = re.sub(r"\s*(years?|yrs?)\s*$", "", text).replace(" ", "")
-    mapping = {"fresher": "Fresher", "0-1": "0-1 years", "1-3": "1-3 years"}
+    mapping = {"fresher": "Fresher", "0-1": "0-1 years", "1-3": "1-3 years", "3+": "3+ years"}
     return mapping.get(text)
 
 
@@ -87,19 +87,28 @@ def _read_csv(path: Path) -> pd.DataFrame:
 
 
 def load_jobs(path: str | Path = config.JOBS_CSV_PATH) -> tuple[pd.DataFrame, list[str]]:
-    """Load and validate job listings.
+    """Load and validate job listings from a CSV file.
+
+    Returns (jobs, warnings); see `clean_jobs` for what is added and checked.
+    Raises DataValidationError if the file is missing, unreadable or unusable.
+    """
+    return clean_jobs(_read_csv(Path(path)))
+
+
+def clean_jobs(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Validate and normalise a table of jobs (from a CSV file or the SQLite store).
 
     Returns:
-        (jobs, warnings). `jobs` has the original columns plus `skills_list`
-        (a list of skills) and `job_role` (normalised title). `warnings` lists
-        every row that was dropped or repaired.
+        (jobs, warnings). `jobs` has the required columns, the optional source
+        columns (`source`, `source_url`, `posted_at`, `attribution`), plus
+        `skills_list` (a list of skills) and `job_role` (normalised title).
+        `warnings` lists every row that was dropped or repaired.
 
     Raises:
-        DataValidationError: file missing/unreadable, required columns missing,
-        or no valid rows left after cleaning.
+        DataValidationError: required columns missing, or no valid rows left.
     """
     warnings: list[str] = []
-    df = _read_csv(Path(path))
+    df = df.copy().fillna("")
 
     # Tolerate "Job Title" / " job_title " style headers.
     df.columns = [str(c).strip().lower().replace(" ", "_") for c in df.columns]
@@ -107,7 +116,11 @@ def load_jobs(path: str | Path = config.JOBS_CSV_PATH) -> tuple[pd.DataFrame, li
     if missing:
         raise DataValidationError(f"The jobs file is missing required columns: {', '.join(missing)}")
 
-    df = df[config.REQUIRED_COLUMNS].copy()
+    # Optional columns (live jobs carry a source and a link); demo data gets defaults.
+    for col in config.OPTIONAL_COLUMNS:
+        if col not in df.columns:
+            df[col] = ""
+    df = df[config.REQUIRED_COLUMNS + config.OPTIONAL_COLUMNS].copy()
     for col in df.columns:
         df[col] = df[col].astype(str).str.strip()
 
@@ -141,6 +154,10 @@ def load_jobs(path: str | Path = config.JOBS_CSV_PATH) -> tuple[pd.DataFrame, li
     }
     for col, default in fill.items():
         df[col] = df[col].replace("", default)
+    df["source"] = df["source"].str.lower().replace("", config.DEFAULT_SOURCE)
+    df["attribution"] = [
+        a or config.SOURCE_ATTRIBUTION.get(src, "") for a, src in zip(df["attribution"], df["source"])
+    ]
 
     if df.empty:
         raise DataValidationError("No valid job listings were found in the jobs file.")

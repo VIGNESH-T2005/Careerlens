@@ -13,11 +13,13 @@ from src.components import (
     HERO_HTML,
     NO_RESULTS_HTML,
     job_card_html,
+    live_notice_html,
     pretty_level,
 )
 from src.data_loader import DataValidationError, load_jobs, parse_skills
 from src.embeddings import EmbeddingError, build_job_texts, encode_texts, load_model
 from src.evaluation import EvaluationError, load_eval_cases, run_evaluation
+from src.job_store import last_refresh_time, load_live_jobs
 from src.matcher import (
     CandidateProfile,
     InvalidProfileError,
@@ -36,6 +38,12 @@ st.set_page_config(page_title="CareerLens - AI Job Match", page_icon="\U0001F50E
 def cached_jobs():
     """Read and validate jobs.csv once."""
     return load_jobs()
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def cached_live_jobs():
+    """Live jobs from the local database, or None if it does not exist yet (refreshed every 10 minutes)."""
+    return load_live_jobs()
 
 
 @st.cache_resource(show_spinner="Loading the AI model... the first run downloads about 90 MB.")
@@ -201,14 +209,31 @@ def render_evaluation(job_texts: tuple[str, ...]) -> None:
 def main() -> None:
     st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
     st.markdown(HERO_HTML, unsafe_allow_html=True)
-    st.markdown(DEMO_NOTICE_HTML, unsafe_allow_html=True)
 
     # 1. Load data (stop with a clear message if something is wrong).
     try:
-        jobs, load_warnings = cached_jobs()
+        demo_jobs, demo_warnings = cached_jobs()
     except DataValidationError as exc:
         st.error(f"Could not load the job listings: {exc}")
         st.stop()
+
+    # Live jobs (from scripts/refresh_jobs.py) are used when available; the demo set is the fallback.
+    live = cached_live_jobs()
+    use_live = False
+    if live is not None:
+        choice = st.sidebar.radio(
+            "Job data",
+            ["Live jobs", "Demo dataset"],
+            key="data_mode",
+            help="Live jobs come from public job feeds. The demo set is 80 made-up sample listings.",
+        )
+        use_live = choice == "Live jobs"
+    if use_live:
+        jobs, load_warnings = live
+        st.markdown(live_notice_html(len(jobs), last_refresh_time()), unsafe_allow_html=True)
+    else:
+        jobs, load_warnings = demo_jobs, demo_warnings
+        st.markdown(DEMO_NOTICE_HTML, unsafe_allow_html=True)
     if load_warnings:
         with st.expander(f"{len(load_warnings)} data warning(s)"):
             for warning in load_warnings:
@@ -223,7 +248,7 @@ def main() -> None:
         st.stop()
 
     # 3. Inputs: sidebar form, then two tabs in the main area.
-    job_texts = tuple(build_job_texts(jobs))
+    demo_texts = tuple(build_job_texts(demo_jobs))  # the evaluation always uses the frozen demo set
     fields, filters, top_n = render_sidebar(get_filter_options(jobs))
     search_tab, evaluation_tab = st.tabs(["Job search", "Evaluation"])
 
@@ -254,7 +279,7 @@ def main() -> None:
                     render_results(results, profile)
 
     with evaluation_tab:
-        render_evaluation(job_texts)
+        render_evaluation(demo_texts)
 
     render_how_it_works()
 

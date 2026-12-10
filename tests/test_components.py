@@ -51,3 +51,49 @@ def test_score_is_clamped_to_0_100():
 def test_pretty_level_uses_en_dash():
     assert pretty_level("1-3 years") == "1\u20133 years"
     assert pretty_level("Fresher") == "Fresher"
+
+
+# --- source line and links (live jobs) ------------------------------------------------------------
+
+LIVE_JOB = {
+    **JOB,
+    "job_id": "jobicy-900001",
+    "source": "jobicy",
+    "source_url": "https://jobicy.com/jobs/900001-senior-backend-engineer",
+    "posted_at": "2026-12-08T10:00:00+00:00",
+    "attribution": "Jobs courtesy of Jobicy (https://jobicy.com)",
+}
+
+
+def test_live_card_links_to_the_original_and_credits_the_source():
+    html = job_card_html(LIVE_JOB, rank=1)
+    assert 'href="https://jobicy.com/jobs/900001-senior-backend-engineer"' in html
+    assert 'target="_blank"' in html and 'rel="noopener noreferrer"' in html
+    assert "View original on Jobicy" in html
+    assert "Jobs courtesy of Jobicy" in html and "Posted 2026-12-08" in html
+    assert "DEMO LISTING" not in html  # only demo jobs carry that tag
+
+
+def test_demo_card_has_no_link_and_keeps_the_demo_tag():
+    html = job_card_html(JOB, rank=1)  # JOB has no source fields: treated as demo
+    assert "DEMO LISTING" in html and "<a " not in html
+    assert "Source: Demo" in html
+
+
+def test_unsafe_links_are_not_rendered():
+    for bad in ["javascript:alert(1)", "data:text/html,<script>", "//evil.example.com", ""]:
+        html = job_card_html({**LIVE_JOB, "source_url": bad}, rank=1)
+        assert "<a " not in html and "javascript:" not in html
+
+
+def test_link_and_attribution_text_are_escaped():
+    html = job_card_html({**LIVE_JOB, "source_url": 'https://x.example/a"onmouseover="alert(1)', "attribution": "<b>hi</b>"}, rank=1)
+    assert 'onmouseover="alert' not in html and "&lt;b&gt;" in html
+
+
+def test_live_notice_mentions_sources_and_count():
+    from src.components import live_notice_html
+
+    html = live_notice_html(42, "2026-12-10T08:30:00+00:00")
+    assert "42" in html and "Arbeitnow" in html and "Jobicy" in html and "2026-12-10 08:30" in html
+    assert "made-up" not in html

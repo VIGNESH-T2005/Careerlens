@@ -1,0 +1,78 @@
+{
+ "_note": "ILLUSTRATIVE: field names and types follow Jobicy's published API documentation; the values are invented.",
+ "apiVersion": "2.2.18",
+ "success": true,
+ "statusCode": 200,
+ "jobCount": 4,
+ "hasMore": false,
+ "nextCursor": null,
+ "jobs": [
+  {
+   "id": 900001,
+   "url": "https://jobicy.com/jobs/900001-senior-backend-engineer",
+   "jobSlug": "900001-senior-backend-engineer",
+   "jobTitle": "Senior Backend Engineer",
+   "companyName": "Example Remote Co",
+   "jobIndustry": [
+    "Engineering"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobGeo": "Anywhere",
+   "jobLevel": "Senior",
+   "jobExcerpt": "Build scalable services.",
+   "jobDescription": "<p>We are hiring a <strong>Senior Backend Engineer</strong> to design and build scalable services for our platform. You will work with Python, FastAPI, PostgreSQL, Docker and AWS, and mentor other engineers on the team.</p><script>alert('x')</script>",
+   "pubDate": "2026-12-08T10:00:00+00:00",
+   "salaryMin": 90000,
+   "salaryMax": 120000,
+   "salaryCurrency": "USD",
+   "salaryPeriod": "yearly"
+  },
+  {
+   "id": 900002,
+   "url": "https://jobicy.com/jobs/900002-junior-data-analyst",
+   "jobSlug": "900002-junior-data-analyst",
+   "jobTitle": "Junior Data Analyst",
+   "companyName": "Insight Labs",
+   "jobIndustry": [
+    "Data Science"
+   ],
+   "jobType": [
+    "Full-Time"
+   ],
+   "jobGeo": "Europe",
+   "jobLevel": "Junior",
+   "jobExcerpt": "Analyse data.",
+   "jobDescription": "<p>You will analyse data for our customers using SQL, Python and Tableau, and present the results to the team. This is a great first role for someone who is starting a career in data.</p>",
+   "pubDate": "2026-12-09T09:00:00+00:00"
+  },
+  {
+   "id": 900003,
+   "url": "https://jobicy.com/jobs/900003-seo-specialist",
+   "jobSlug": "900003-seo-specialist",
+   "jobTitle": "SEO Specialist",
+   "companyName": "Growth Agency",
+   "jobIndustry": [
+    "Marketing"
+   ],
+   "jobType": [
+    "Contract"
+   ],
+   "jobGeo": "USA",
+   "jobLevel": "Any",
+   "jobExcerpt": "Grow traffic.",
+   "jobDescription": "<p>You will plan and run search engine optimisation campaigns for our clients, write content briefs and report on traffic growth to the account team every month.</p>",
+   "pubDate": "2026-12-09T12:00:00+00:00"
+  },
+  {
+   "id": 900004,
+   "url": "javascript:alert(1)",
+   "jobSlug": "900004-bad-link",
+   "jobTitle": "Software Developer",
+   "companyName": "Bad Link Inc",
+   "jobDescription": "<p>This record has an unsafe link and must be rejected by the normaliser.</p>",
+   "pubDate": "2026-12-09T12:00:00+00:00"
+  }
+ ]
+}
