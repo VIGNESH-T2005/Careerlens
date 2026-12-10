@@ -1,0 +1,196 @@
+{
+  "note": "Small, manually labelled demo set. A job is relevant when its role is a direct fit for the query. Not a real-world benchmark.",
+  "cases": [
+    {
+      "id": "web-react",
+      "query": "I want to build web applications using React and JavaScript",
+      "skills": [
+        "JavaScript",
+        "React"
+      ],
+      "experience_level": "Fresher",
+      "relevant_job_ids": [
+        "DEMO-011",
+        "DEMO-012",
+        "DEMO-013",
+        "DEMO-014",
+        "DEMO-015",
+        "DEMO-021",
+        "DEMO-022",
+        "DEMO-023",
+        "DEMO-024",
+        "DEMO-025",
+        "DEMO-026",
+        "DEMO-027",
+        "DEMO-028",
+        "DEMO-029",
+        "DEMO-030"
+      ]
+    },
+    {
+      "id": "data-dashboards",
+      "query": "I enjoy analysing data, writing SQL queries and making dashboards for business teams",
+      "skills": [
+        "SQL",
+        "Excel"
+      ],
+      "experience_level": "0-1 years",
+      "relevant_job_ids": [
+        "DEMO-031",
+        "DEMO-032",
+        "DEMO-033",
+        "DEMO-034",
+        "DEMO-035",
+        "DEMO-076",
+        "DEMO-077",
+        "DEMO-078",
+        "DEMO-079",
+        "DEMO-080"
+      ]
+    },
+    {
+      "id": "llm-search",
+      "query": "I want to work on language models, text embeddings and smart search features",
+      "skills": [
+        "Python",
+        "NLP"
+      ],
+      "experience_level": "0-1 years",
+      "relevant_job_ids": [
+        "DEMO-036",
+        "DEMO-037",
+        "DEMO-038",
+        "DEMO-039",
+        "DEMO-040",
+        "DEMO-041",
+        "DEMO-042",
+        "DEMO-043",
+        "DEMO-044",
+        "DEMO-045"
+      ]
+    },
+    {
+      "id": "java-backend",
+      "query": "Looking for a server-side role building REST APIs and microservices with Java",
+      "skills": [
+        "Java",
+        "Spring Boot"
+      ],
+      "experience_level": "1-3 years",
+      "relevant_job_ids": [
+        "DEMO-016",
+        "DEMO-017",
+        "DEMO-018",
+        "DEMO-019",
+        "DEMO-020",
+        "DEMO-066",
+        "DEMO-067",
+        "DEMO-068",
+        "DEMO-069",
+        "DEMO-070"
+      ]
+    },
+    {
+      "id": "devops-cloud",
+      "query": "I like automating deployments, containers and managing cloud infrastructure",
+      "skills": [
+        "Docker",
+        "AWS",
+        "Linux"
+      ],
+      "experience_level": "1-3 years",
+      "relevant_job_ids": [
+        "DEMO-051",
+        "DEMO-052",
+        "DEMO-053",
+        "DEMO-054",
+        "DEMO-055",
+        "DEMO-071",
+        "DEMO-072",
+        "DEMO-073",
+        "DEMO-074",
+        "DEMO-075"
+      ]
+    },
+    {
+      "id": "testing",
+      "query": "I want to find bugs and write automated test scripts so releases are reliable",
+      "skills": [
+        "Selenium",
+        "Python"
+      ],
+      "experience_level": "Fresher",
+      "relevant_job_ids": [
+        "DEMO-056",
+        "DEMO-057",
+        "DEMO-058",
+        "DEMO-059",
+        "DEMO-060"
+      ]
+    },
+    {
+      "id": "mobile",
+      "query": "I want to build Android and iOS mobile apps",
+      "skills": [
+        "Flutter",
+        "Dart"
+      ],
+      "experience_level": "0-1 years",
+      "relevant_job_ids": [
+        "DEMO-061",
+        "DEMO-062",
+        "DEMO-063",
+        "DEMO-064",
+        "DEMO-065"
+      ]
+    },
+    {
+      "id": "ml-models",
+      "query": "Train machine learning models and predict customer behaviour using Python",
+      "skills": [
+        "Python",
+        "Scikit-learn",
+        "Pandas"
+      ],
+      "experience_level": "1-3 years",
+      "relevant_job_ids": [
+        "DEMO-036",
+        "DEMO-037",
+        "DEMO-038",
+        "DEMO-039",
+        "DEMO-040",
+        "DEMO-041",
+        "DEMO-042",
+        "DEMO-043",
+        "DEMO-044",
+        "DEMO-045",
+        "DEMO-046",
+        "DEMO-047",
+        "DEMO-048",
+        "DEMO-049",
+        "DEMO-050"
+      ]
+    },
+    {
+      "id": "python-services",
+      "query": "Python programmer who automates tasks and builds web services",
+      "skills": [
+        "Python",
+        "Flask"
+      ],
+      "experience_level": "Fresher",
+      "relevant_job_ids": [
+        "DEMO-001",
+        "DEMO-002",
+        "DEMO-003",
+        "DEMO-004",
+        "DEMO-005",
+        "DEMO-006",
+        "DEMO-007",
+        "DEMO-008",
+        "DEMO-009",
+        "DEMO-010"
+      ]
+    }
+  ]
+}

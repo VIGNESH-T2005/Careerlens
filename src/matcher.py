@@ -6,7 +6,8 @@ Final match score = 70% semantic similarity
 (the weights live in config.RANKING_WEIGHTS).
 
 The flow is:  recommend() -> score_jobs() -> rank_jobs()
-Phase 3 will apply filters to the output of score_jobs() before rank_jobs().
+Filters are applied to the output of score_jobs() before rank_jobs(), so they
+work together with semantic search (the top N come from the filtered jobs).
 """
 
 from __future__ import annotations
@@ -145,6 +146,51 @@ def compatibility_score(profile: CandidateProfile, job_level: str, job_mode: str
     )
 
 
+# --- Filters -------------------------------------------------------------------------------------------
+
+@dataclass
+class JobFilters:
+    """Optional restrictions applied to scored jobs. Empty means "no restriction"."""
+
+    location: str = ""  # a city; "" or "Any" means every location
+    include_remote: bool = True  # when a city is chosen, also keep Remote jobs
+    experience_levels: list[str] = field(default_factory=list)
+    work_modes: list[str] = field(default_factory=list)
+    roles: list[str] = field(default_factory=list)
+
+
+def get_filter_options(jobs: pd.DataFrame) -> dict[str, list[str]]:
+    """Collect the values shown in the sidebar dropdowns, straight from the data."""
+    cities = jobs.loc[jobs["work_mode"] != "Remote", "location"]
+    return {
+        "locations": sorted(set(cities)),
+        "experience_levels": [e for e in config.EXPERIENCE_LEVELS if e in set(jobs["experience_level"])],
+        "work_modes": [m for m in config.WORK_MODES if m in set(jobs["work_mode"])],
+        "roles": sorted(set(jobs["job_role"])),
+    }
+
+
+def apply_filters(scored: pd.DataFrame, filters: JobFilters | None) -> pd.DataFrame:
+    """Keep only the jobs that pass every active filter (filters combine with AND)."""
+    if filters is None:
+        return scored
+    mask = pd.Series(True, index=scored.index)
+
+    location = (filters.location or "").strip()
+    if location and location.lower() != "any":
+        in_city = scored["location"].str.lower() == location.lower()
+        if filters.include_remote:
+            in_city = in_city | (scored["work_mode"] == "Remote")
+        mask &= in_city
+    if filters.experience_levels:
+        mask &= scored["experience_level"].isin(filters.experience_levels)
+    if filters.work_modes:
+        mask &= scored["work_mode"].isin(filters.work_modes)
+    if filters.roles:
+        mask &= scored["job_role"].isin(filters.roles)
+    return scored[mask]
+
+
 # --- Scoring and ranking ------------------------------------------------------------------------
 
 def score_jobs(
@@ -213,6 +259,13 @@ def explain_match(profile: CandidateProfile, job) -> str:
     if role and (role in job["job_title"].lower() or role in job["job_role"].lower()):
         parts.append(f"The title matches your preferred role ({profile.preferred_role.strip()}).")
 
+    preferred_city = profile.location.strip()
+    if preferred_city and preferred_city.lower() != "any":
+        if job["location"].lower() == preferred_city.lower():
+            parts.append(f"It is based in {job['location']}, your preferred location.")
+        elif job["work_mode"] == "Remote":
+            parts.append("It is remote, so it can be done from your preferred location.")
+
     total = len(job["skills_list"])
     matched = job["matching_skills"]
     if matched:
@@ -265,8 +318,9 @@ def recommend(
     model,
     top_n: int = config.DEFAULT_TOP_N,
     weights: dict[str, float] | None = None,
+    filters: JobFilters | None = None,
 ) -> pd.DataFrame:
-    """Full pipeline: validate -> embed the candidate -> score -> rank.
+    """Full pipeline: validate -> embed the candidate -> score -> filter -> rank.
 
     Job embeddings are passed in (computed once elsewhere), so only the short
     candidate text is embedded on each search.
@@ -276,4 +330,4 @@ def recommend(
         raise InvalidProfileError(" ".join(errors))
     candidate_embedding = embed_query(model, build_candidate_text(profile))
     scored = score_jobs(profile, jobs, job_embeddings, candidate_embedding, weights)
-    return rank_jobs(profile, scored, top_n)
+    return rank_jobs(profile, apply_filters(scored, filters), top_n)

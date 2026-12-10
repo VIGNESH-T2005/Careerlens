@@ -18,11 +18,14 @@ from src.embeddings import build_job_text, embed_jobs, encode_texts
 from src.matcher import (
     CandidateProfile,
     InvalidProfileError,
+    JobFilters,
+    apply_filters,
     build_candidate_text,
     calibrate_semantic,
     check_weights,
     compatibility_score,
     experience_compatibility,
+    get_filter_options,
     normalize_skill,
     rank_jobs,
     recommend,
@@ -244,3 +247,77 @@ def test_explanation_mentions_real_profile_and_job_data(jobs, model, job_embeddi
     top = recommend(profile, jobs, job_embeddings, model, top_n=1).iloc[0]
     assert top["experience_level"] in top["explanation"]
     assert any(skill in top["explanation"] for skill in top["matching_skills"])
+
+
+# --- filters (Phase 3) -----------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def scored(jobs, model, job_embeddings):
+    profile = python_profile()
+    vec = encode_texts(model, [build_candidate_text(profile)])[0]
+    return score_jobs(profile, jobs, job_embeddings, vec)
+
+
+def test_no_filters_keeps_everything(scored):
+    assert len(apply_filters(scored, None)) == len(scored)
+    assert len(apply_filters(scored, JobFilters())) == len(scored)
+    assert len(apply_filters(scored, JobFilters(location="Any"))) == len(scored)
+
+
+def test_each_filter_restricts_results(scored):
+    by_level = apply_filters(scored, JobFilters(experience_levels=["Fresher"]))
+    assert 0 < len(by_level) < len(scored) and set(by_level["experience_level"]) == {"Fresher"}
+
+    by_mode = apply_filters(scored, JobFilters(work_modes=["Remote", "Hybrid"]))
+    assert set(by_mode["work_mode"]) <= {"Remote", "Hybrid"}
+
+    by_role = apply_filters(scored, JobFilters(roles=["Data Analyst"]))
+    assert len(by_role) == 5 and set(by_role["job_role"]) == {"Data Analyst"}
+
+
+def test_location_filter_can_include_or_exclude_remote(scored):
+    with_remote = apply_filters(scored, JobFilters(location="Chennai", include_remote=True))
+    without_remote = apply_filters(scored, JobFilters(location="chennai", include_remote=False))  # case-insensitive
+    assert set(without_remote["location"]) == {"Chennai"}
+    assert set(with_remote["location"]) <= {"Chennai", "Anywhere in India"}
+    assert len(with_remote) > len(without_remote)
+
+
+def test_filters_combine_with_and(scored):
+    combined = apply_filters(
+        scored, JobFilters(location="Chennai", include_remote=False, experience_levels=["Fresher"], work_modes=["Hybrid", "Onsite"])
+    )
+    assert (combined["location"] == "Chennai").all()
+    assert (combined["experience_level"] == "Fresher").all()
+    assert combined["work_mode"].isin(["Hybrid", "Onsite"]).all()
+
+
+def test_filters_can_remove_everything(scored):
+    nothing = apply_filters(scored, JobFilters(roles=["Data Analyst"], experience_levels=["Fresher"], work_modes=["Remote"], location="Pune", include_remote=False))
+    assert nothing.empty
+
+
+def test_filter_options_come_from_the_data(jobs):
+    options = get_filter_options(jobs)
+    assert "Anywhere in India" not in options["locations"]  # remote label is not a city
+    assert options["experience_levels"] == config.EXPERIENCE_LEVELS
+    assert "Python Developer" in options["roles"] and "Junior Python Developer" not in options["roles"]
+
+
+def test_recommend_applies_filters_before_ranking(jobs, model, job_embeddings):
+    filters = JobFilters(experience_levels=["1-3 years"], work_modes=["Remote"])
+    results = recommend(python_profile(), jobs, job_embeddings, model, top_n=10, filters=filters)
+    assert not results.empty
+    assert set(results["experience_level"]) == {"1-3 years"} and set(results["work_mode"]) == {"Remote"}
+    assert results["match_score"].is_monotonic_decreasing
+
+
+def test_recommend_with_impossible_filters_returns_empty(jobs, model, job_embeddings):
+    filters = JobFilters(roles=["Data Analyst"], work_modes=["Remote"], experience_levels=["Fresher"], location="Pune", include_remote=False)
+    assert recommend(python_profile(), jobs, job_embeddings, model, filters=filters).empty
+
+
+def test_explanation_mentions_preferred_location(jobs, model, job_embeddings):
+    profile = python_profile(location="Chennai")
+    results = recommend(profile, jobs, job_embeddings, model, top_n=10, filters=JobFilters(location="Chennai", include_remote=False))
+    assert results["explanation"].str.contains("Chennai").all()

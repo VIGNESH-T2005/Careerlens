@@ -85,3 +85,10 @@ SKILL_ALIASES = {
     "spring": "spring boot",
     "nlp": "nlp",
 }
+
+# --- Phase 4: evaluation ---------------------------------------------------------------------
+EVAL_QUERIES_PATH = PROJECT_ROOT / "data" / "eval_queries.json"
+EVAL_K = 5  # Precision@5
+
+# Used to compare the full hybrid ranking against semantic similarity alone.
+SEMANTIC_ONLY_WEIGHTS = {"semantic": 1.0, "skills": 0.0, "compatibility": 0.0}
