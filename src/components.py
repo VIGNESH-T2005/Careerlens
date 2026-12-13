@@ -155,6 +155,23 @@ def _source_html(job) -> str:
     return f'<div class="cl-source">{label}{posted_html}<br>{attribution}</div>'
 
 
+def _skills_html(job) -> str:
+    """The three skill rows, or one note when the posting lists no skills to compare."""
+    if not job.get("skills_comparable", True):
+        return (
+            '<div class="cl-label">Skills</div>'
+            '<span class="cl-none">This posting does not list specific skills, so skills could not be compared.</span>'
+        )
+    return (
+        '<div class="cl-label">Matching skills</div>'
+        + _chips(job["matching_skills"], "cl-have", "None of your listed skills match yet")
+        + '<div class="cl-label">Missing skills</div>'
+        + _chips(job["missing_skills"], "cl-miss", "You have every required skill")
+        + '<div class="cl-label">Your other skills</div>'
+        + _chips(job["extra_skills"], "cl-extra", "No additional skills listed", limit=6)
+    )
+
+
 def pretty_level(level: str) -> str:
     """Show "0-1 years" with a typographic en dash on screen."""
     return level.replace("-", "\u2013")
@@ -182,12 +199,7 @@ def job_card_html(job, rank: int) -> str:
         "</div>"
         f'<div class="cl-meta">{meta_html}</div>'
         f'<div class="cl-bar"><div style="width:{percent}%"></div></div>'
-        '<div class="cl-label">Matching skills</div>'
-        + _chips(job["matching_skills"], "cl-have", "None of your listed skills match yet")
-        + '<div class="cl-label">Missing skills</div>'
-        + _chips(job["missing_skills"], "cl-miss", "You have every required skill")
-        + '<div class="cl-label">Your other skills</div>'
-        + _chips(job["extra_skills"], "cl-extra", "No additional skills listed", limit=6)
+        + _skills_html(job)
         + f'<div class="cl-why"><b>Why this job:</b> {escape(str(job["explanation"]))}</div>'
         + _source_html(job)
         + "</div>"

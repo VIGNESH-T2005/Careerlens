@@ -203,7 +203,7 @@ def score_jobs(
     """Score every job. Returns a copy of `jobs` with the score columns added.
 
     Added columns: raw_similarity, semantic_score, skills_score,
-    compatibility_score, match_score, matching_skills, missing_skills, extra_skills.
+    compatibility_score, match_score, skills_comparable, matching_skills, missing_skills, extra_skills.
     """
     weights = weights or config.RANKING_WEIGHTS
     check_weights(weights)
@@ -218,9 +218,10 @@ def score_jobs(
     semantic = calibrate_semantic(raw)
 
     # Steps 2 and 3: skills overlap and compatibility, one job at a time.
-    skills_scores, matching, missing, extra, compat = [], [], [], [], []
+    skills_scores, matching, missing, extra, compat, comparable = [], [], [], [], [], []
     for job in jobs.to_dict("records"):
         score, m, mi, ex = skills_overlap(profile.skills, job["skills_list"])
+        comparable.append(bool(job["skills_list"]))
         skills_scores.append(score)
         matching.append(m)
         missing.append(mi)
@@ -232,11 +233,23 @@ def score_jobs(
     scored["semantic_score"] = semantic
     scored["skills_score"] = skills_scores
     scored["compatibility_score"] = compat
-    scored["match_score"] = (
+    has_skills = np.array(comparable, dtype=bool)
+    full_score = (
         weights["semantic"] * scored["semantic_score"]
         + weights["skills"] * scored["skills_score"]
         + weights["compatibility"] * scored["compatibility_score"]
     )
+    # A posting that lists no skills cannot be compared on skills. Scoring that part as 0 would
+    # unfairly punish it, so the skills weight is shared out over the other two parts instead.
+    other_weight = weights["semantic"] + weights["compatibility"]
+    if other_weight > 0:
+        without_skills = (
+            weights["semantic"] * scored["semantic_score"] + weights["compatibility"] * scored["compatibility_score"]
+        ) / other_weight
+    else:
+        without_skills = full_score * 0.0
+    scored["match_score"] = np.where(has_skills, full_score, without_skills)
+    scored["skills_comparable"] = has_skills
     scored["matching_skills"] = matching
     scored["missing_skills"] = missing
     scored["extra_skills"] = extra
@@ -268,7 +281,9 @@ def explain_match(profile: CandidateProfile, job) -> str:
 
     total = len(job["skills_list"])
     matched = job["matching_skills"]
-    if matched:
+    if total == 0:
+        parts.append("The posting does not list specific skills, so skills could not be compared.")
+    elif matched:
         shown = ", ".join(matched[:5])
         parts.append(f"You already have {len(matched)} of {total} required skills ({shown}).")
     else:

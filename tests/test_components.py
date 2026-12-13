@@ -97,3 +97,9 @@ def test_live_notice_mentions_sources_and_count():
     html = live_notice_html(42, "2026-12-10T08:30:00+00:00")
     assert "42" in html and "Arbeitnow" in html and "Jobicy" in html and "2026-12-10 08:30" in html
     assert "made-up" not in html
+
+
+def test_card_for_a_posting_without_skills_does_not_contradict_itself():
+    html = job_card_html({**LIVE_JOB, "skills_comparable": False, "matching_skills": [], "missing_skills": []}, rank=1)
+    assert "does not list specific skills" in html
+    assert "You have every required skill" not in html and "None of your listed skills match yet" not in html

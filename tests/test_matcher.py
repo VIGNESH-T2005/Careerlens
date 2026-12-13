@@ -6,15 +6,13 @@ the *plumbing* (scoring, ranking, validation). Whether the real model finds
 semantically similar jobs is checked in the evaluation module (Phase 4).
 """
 
-import re
-import zlib
-
 import numpy as np
 import pytest
 
 from src import config
 from src.data_loader import load_jobs
 from src.embeddings import build_job_text, embed_jobs, encode_texts
+from tests.fakes import FakeModel
 from src.matcher import (
     CandidateProfile,
     InvalidProfileError,
@@ -34,22 +32,6 @@ from src.matcher import (
     validate_profile,
     work_mode_compatibility,
 )
-
-
-class FakeModel:
-    """Offline stand-in for SentenceTransformer: hashed bag-of-words vectors."""
-
-    DIMS = 256
-
-    def encode(self, texts, normalize_embeddings=True, **kwargs):
-        vectors = np.zeros((len(texts), self.DIMS), dtype=np.float32)
-        for i, text in enumerate(texts):
-            for word in re.findall(r"[a-z0-9\.\+#]+", text.lower()):
-                vectors[i, zlib.crc32(word.encode()) % self.DIMS] += 1.0
-        if normalize_embeddings:
-            norms = np.linalg.norm(vectors, axis=1, keepdims=True)
-            vectors = vectors / np.where(norms == 0, 1, norms)
-        return vectors
 
 
 @pytest.fixture(scope="module")
@@ -323,3 +305,42 @@ def test_explanation_mentions_preferred_location(jobs, model, job_embeddings):
     profile = python_profile(location="Chennai")
     results = recommend(profile, jobs, job_embeddings, model, top_n=10, filters=JobFilters(location="Chennai", include_remote=False))
     assert results["explanation"].str.contains("Chennai").all()
+
+
+# --- postings that list no skills (common in live data) ----------------------------------------------------
+
+def _scored_with_one_skillless_job(jobs, model, job_embeddings):
+    modified = jobs.copy()
+    modified["skills_list"] = [[] if i == 0 else skills for i, skills in enumerate(jobs["skills_list"])]
+    profile = python_profile(work_preference="Remote")
+    vec = encode_texts(model, [build_candidate_text(profile)])[0]
+    return profile, score_jobs(profile, modified, job_embeddings, vec)
+
+
+def test_a_job_without_skills_is_scored_on_the_other_two_parts(jobs, model, job_embeddings):
+    _, scored = _scored_with_one_skillless_job(jobs, model, job_embeddings)
+    w = config.RANKING_WEIGHTS
+    row = scored.iloc[0]
+    assert bool(row["skills_comparable"]) is False and bool(scored.iloc[1]["skills_comparable"]) is True
+    other = w["semantic"] + w["compatibility"]
+    expected = (w["semantic"] * row["semantic_score"] + w["compatibility"] * row["compatibility_score"]) / other
+    assert row["match_score"] == pytest.approx(expected)
+    # ... which is never lower than scoring the missing skills part as zero would have been
+    assert row["match_score"] >= w["semantic"] * row["semantic_score"] + w["compatibility"] * row["compatibility_score"]
+
+
+def test_other_jobs_keep_the_normal_formula(jobs, model, job_embeddings):
+    _, scored = _scored_with_one_skillless_job(jobs, model, job_embeddings)
+    w = config.RANKING_WEIGHTS
+    row = scored.iloc[3]
+    expected = w["semantic"] * row["semantic_score"] + w["skills"] * row["skills_score"] + w["compatibility"] * row["compatibility_score"]
+    assert row["match_score"] == pytest.approx(expected)
+
+
+def test_explanation_does_not_claim_missing_skills_for_a_skillless_job(jobs, model, job_embeddings):
+    from src.matcher import explain_match
+
+    profile, scored = _scored_with_one_skillless_job(jobs, model, job_embeddings)
+    text = explain_match(profile, scored.iloc[0])
+    assert "does not list specific skills" in text
+    assert "None of your listed skills" not in text and "Skills to build" not in text

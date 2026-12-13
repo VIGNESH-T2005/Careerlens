@@ -142,12 +142,21 @@ def render_results(results, profile: CandidateProfile) -> None:
     for rank, job in enumerate(results.to_dict("records"), start=1):
         st.markdown(job_card_html(job, rank), unsafe_allow_html=True)
         with st.expander("How this score was calculated"):
-            st.write(
-                f"**{job['match_score']:.0%}** = "
-                f"semantic {job['semantic_score']:.0%} \u00d7 {weights['semantic']:.0%} + "
-                f"skills overlap {job['skills_score']:.0%} \u00d7 {weights['skills']:.0%} + "
-                f"experience/work-mode fit {job['compatibility_score']:.0%} \u00d7 {weights['compatibility']:.0%}"
-            )
+            if job.get("skills_comparable", True):
+                st.write(
+                    f"**{job['match_score']:.0%}** = "
+                    f"semantic {job['semantic_score']:.0%} \u00d7 {weights['semantic']:.0%} + "
+                    f"skills overlap {job['skills_score']:.0%} \u00d7 {weights['skills']:.0%} + "
+                    f"experience/work-mode fit {job['compatibility_score']:.0%} \u00d7 {weights['compatibility']:.0%}"
+                )
+            else:  # no skills listed: that part is skipped and its weight shared by the other two
+                other = weights["semantic"] + weights["compatibility"]
+                st.write(
+                    f"**{job['match_score']:.0%}** = "
+                    f"semantic {job['semantic_score']:.0%} \u00d7 {weights['semantic'] / other:.0%} + "
+                    f"experience/work-mode fit {job['compatibility_score']:.0%} \u00d7 {weights['compatibility'] / other:.0%} "
+                    "(skills not compared: the posting lists none)"
+                )
             st.caption(f"Raw cosine similarity between your profile and this job: {job['raw_similarity']:.3f}")
 
 
